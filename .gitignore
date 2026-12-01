@@ -4,3 +4,9 @@ thinker/
 # Firmware builds
 build/
 __pycache__/
+# stock_nr: vendor files and outputs (extract.sh), never in git
+stock_nr/*.bin
+stock_nr/*.s
+stock_nr/*.wav
+stock_nr/run_stock
+stock_nr/inspect
