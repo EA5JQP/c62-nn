@@ -1,0 +1,419 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Layout and style follow the M17 Project's voice decoder comparison,
+     https://neural-demo.m17.app/ (GPL-3.0-or-later). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FM noise suppression comparison</title>
+<link rel="icon" href="data:,">
+<style>
+:root { --ink:#191c27; --muted:#646978; --border:#e0e2e9; --purple:#5951dc; --light:#f5f5ff; }
+* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+body { margin:0; color:var(--ink); background:#fff; font:14px/1.5 Inter, system-ui, sans-serif; -webkit-font-smoothing:antialiased; }
+main { width:min(920px, 92%); margin:clamp(22px,5vh,58px) auto 24px; }
+button, input { font:inherit; color:inherit; cursor:pointer; margin:0; }
+button, .switch, footer span { display:inline-flex; align-items:center; justify-content:center; gap:8px; }
+button { border:0; background:none; padding:0; font-weight:550; }
+button:hover, a { color:var(--purple); }
+button:disabled { opacity:.5; cursor:default; }
+:focus-visible { outline:3px solid #8781ee; outline-offset:3px; }
+svg { display:block; width:18px; height:18px; stroke:currentColor; fill:none; stroke-width:1.85; stroke-linecap:round; stroke-linejoin:round; flex:none; }
+header { display:grid; grid-template-columns:1fr auto; align-items:center; gap:0 12px; }
+h1, h2, h3, p { margin:0; }
+h1 { font-size:clamp(25px,3.8vw,33px); font-weight:670; letter-spacing:-.04em; line-height:1.22; }
+header p { grid-column:1/-1; margin-top:8px; font-size:15px; color:var(--muted); }
+.outline { border:1px solid var(--border); border-radius:8px; font-size:13px; padding:8px 13px; }
+.source { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-top:24px; }
+.sample { border:1px solid #dbdde6; border-radius:12px; padding:14px; gap:12px; text-align:left; justify-content:flex-start; }
+.sample:hover { border-color:#a29fea; color:inherit; }
+.sample[aria-pressed=true] { background:var(--light); border-color:#665fed; box-shadow:inset 0 0 0 .5px #665fed; }
+.sample b, .sample small, .meta { display:block; }
+.sample b { font-size:15px; font-weight:630; }
+.sample small, .meta { color:var(--muted); font-size:12.5px; font-weight:430; margin-top:2px; }
+.avatar { display:flex; gap:3px; width:40px; height:40px; flex:none; align-items:center; justify-content:center; border-radius:50%; background:#e5e3ff; color:#6054d8; }
+.sample:nth-child(2) .avatar { background:#dcf4ef; color:#178278; }
+.sample:nth-child(3) .avatar { background:#ffeadc; color:#c36a32; }
+.sample:nth-child(4) .avatar { background:#fbe3ee; color:#b83b72; }
+.avatar i { width:2.5px; border-radius:4px; background:currentColor; }
+.tabs { display:flex; flex-wrap:wrap; gap:0 24px; border-bottom:1px solid var(--border); margin-top:18px; }
+.tabs button { position:relative; color:var(--muted); padding:12px 2px; }
+.tabs button[aria-pressed=true], .tabs button:hover { color:var(--purple); }
+.tabs button[aria-pressed=true]::after { content:""; position:absolute; inset:auto 0 -1px; height:2.5px; border-radius:4px; background:var(--purple); }
+.note { color:var(--muted); font-size:13px; margin-top:10px; }
+.bar { display:flex; flex-wrap:wrap; align-items:center; gap:17px; margin:28px 0 15px; }
+.bar h2 { margin-right:auto; }
+h2 { font-size:21px; letter-spacing:-.03em; font-weight:650; }
+h3 { font-size:15px; margin:18px 0 6px; }
+.switch { font-size:13px; font-weight:500; color:#4f5362; cursor:pointer; }
+.switch input { appearance:none; width:32px; height:18px; padding:3px; border-radius:20px; background:#a5a9b5; }
+.switch input::before { content:""; display:block; width:12px; height:12px; border-radius:50%; background:#fff; transition:transform .15s; }
+.switch input:checked { background:var(--purple); }
+.switch input:checked::before { transform:translateX(14px); }
+#tracks { border:1px solid var(--border); border-radius:14px; overflow:hidden; }
+.track { display:grid; grid-template-columns:40px 190px 1fr auto 32px; align-items:center; gap:17px; padding:15px 18px 15px 22px; min-height:81px; }
+.track + .track { border-top:1px solid #e8e9ef; }
+.track:last-child { background:#f8f9fb; }
+.track.current { background:#f6f6ff; }
+.play { width:40px; height:40px; border-radius:50%; border:1px solid #d6d8e2; background:#fff; color:#292e40; }
+.play:hover, .track.playing .play { background:#4a41ce; border-color:#4a41ce; color:#fff; }
+.title { display:flex; flex-wrap:wrap; align-items:center; gap:4px 9px; font-size:15px; font-weight:630; }
+.badge { padding:1px 7px; border-radius:6px; font-size:11.5px; font-weight:550; color:#535965; background:#f0f1f5; }
+.badge.neural { color:#5546cb; background:#eeecff; }
+.wave { position:relative; height:46px; min-width:0; }
+.wave canvas, .wave input { position:absolute; inset:0; width:100%; height:100%; display:block; }
+.wave input { opacity:0; }
+.wave:focus-within { outline:2px solid var(--purple); border-radius:4px; }
+.time { color:var(--muted); font-size:13px; font-variant-numeric:tabular-nums; }
+.save { width:32px; height:32px; border-radius:7px; color:#686e7e; }
+#spec { display:block; width:100%; height:190px; margin-top:12px; border-radius:12px; cursor:pointer; }
+#hint { margin:15px 0 25px; text-align:center; font-size:13px; color:var(--muted); }
+.reproduce { margin-top:36px; }
+.reproduce p, .reproduce li { color:#494e5c; }
+.reproduce p { margin-top:8px; }
+pre { margin:6px 0 0; padding:12px 14px; overflow-x:auto; background:#f8f9fb; border:1px solid var(--border); border-radius:10px; font:12.5px/1.6 ui-monospace, monospace; }
+footer { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; margin-top:28px; padding-top:17px; border-top:1px solid var(--border); color:var(--muted); font-size:12.5px; }
+footer button { font-weight:450; text-decoration:underline; text-underline-offset:3px; }
+dialog { color:inherit; border:0; border-radius:16px; width:min(540px,92vw); padding:28px; line-height:1.65; }
+dialog::backdrop { background:#10132c63; }
+dialog p { margin-top:14px; color:#494e5c; }
+.close { float:right; font-size:20px; }
+@media (max-width:760px) {
+  .source { grid-template-columns:repeat(2,1fr); gap:8px; }
+  .track { grid-template-columns:40px 1fr auto 30px; gap:8px 10px; padding:12px; }
+  .wave { grid-row:2; grid-column:1/-1; height:36px; }
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>FM noise suppression comparison</h1>
+    <button class="outline" data-modal="guide">How it works</button>
+    <p>Hear two small neural networks, built for the c62 radio's NPU, clean up the same voice sample.</p>
+  </header>
+
+  <div id="samples" class="source" role="group" aria-label="Voice sample"></div>
+  <div id="conds" class="tabs" role="group" aria-label="Simulated radio signal"></div>
+  <p class="note" id="condText"></p>
+
+  <section aria-labelledby="heading">
+    <div class="bar">
+      <h2 id="heading">Compare tracks</h2>
+      <label class="switch"><input type="checkbox" role="switch" id="loop" checked>Loop</label>
+      <label class="switch"><input type="checkbox" role="switch" id="match" checked>Match volume</label>
+      <label class="switch"><input type="checkbox" role="switch" id="showSpec">Spectrogram</label>
+    </div>
+    <div id="tracks"></div>
+    <canvas id="spec" hidden aria-label="Spectrogram of the current track, 0 to 4 kHz; click to seek"></canvas>
+    <div id="hint" role="status">Switch tracks during playback to compare the same moment.</div>
+  </section>
+
+  <section class="reproduce" id="reproduce">
+    <h2>Reproduce these results</h2>
+    <p>You need Linux with podman (or docker) and network access. Everything runs on the CPU in one container, with Linger (training) and Thinker (packing and execution).</p>
+    <h3>1. Code and container</h3>
+<pre>git clone https://github.com/EA5JQP/c62-nn
+cd c62-nn
+podman build -t c62-nn .</pre>
+    <h3>2. Speech data (LibriSpeech)</h3>
+<pre>mkdir -p data/train-clean-100
+curl -L https://www.openslr.org/resources/31/dev-clean-2.tar.gz | tar xz -C data
+curl -L https://www.openslr.org/resources/12/train-clean-100.tar.gz \
+     -o data/train-clean-100/train-clean-100.tar.gz    # 6.3 GB
+
+# builds data/speech8k.npz (validation and test speech)
+./nn.sh examples/mtfaa_lite/train.py
+
+podman run --rm --userns=keep-id --security-opt label=disable \
+    -v "$PWD/examples:/scripts:ro" -v "$PWD/data:/data" c62-nn \
+    python /scripts/fm_nr/prepare_speech.py \
+    /data/train-clean-100/train-clean-100.tar.gz /data/train-clean-100.npy</pre>
+    <h3>3. Train, quantize and score</h3>
+<pre>OUT=$PWD/data/trained/long_bandgru ./nn.sh examples/fm_nr/train.py \
+    --model bandgru --speech /data/train-clean-100.npy \
+    --float-steps 40000 --qat-steps 1500 --per-condition 16
+
+OUT=$PWD/data/trained/long_crn64 ./nn.sh examples/fm_nr/train.py \
+    --model crn64 --speech /data/train-clean-100.npy \
+    --float-steps 40000 --qat-steps 4000 --per-condition 16</pre>
+    <p>Each folder gets <code>scores.txt</code> and the packed <code>model.bin</code>. Retrained weights will not be bit-identical to ours, so expect slightly different scores. Our <code>bandgru</code> run started from a saved float checkpoint.</p>
+    <h3>4. Build this page</h3>
+<pre>mkdir -p data/demo
+podman run --rm --userns=keep-id --security-opt label=disable \
+    -v "$PWD/examples:/scripts:ro" -v "$PWD/data:/data:ro" \
+    -v "$PWD/data/demo:/out" c62-nn \
+    python /scripts/fm_nr/demo/make_demo.py /out
+xdg-open data/demo/index.html</pre>
+    <p>To run a model on the radio itself, follow steps 2 and 3 of the repository's README.</p>
+  </section>
+
+  <footer>
+    <span>Audio was processed in advance; nothing is uploaded</span>
+    <button data-modal="credits">Source &amp; licenses</button>
+  </footer>
+</main>
+
+<dialog id="guide" aria-labelledby="guideTitle">
+  <button class="close" aria-label="Close">×</button>
+  <h2 id="guideTitle">How it works</h2>
+  <p>Each sample is a person reading a short English passage, never used to train the networks. It is sent through a <b>simulated</b> narrowband FM link: transmitter, noisy channel and receiver.</p>
+  <p><b>CNR</b> (carrier-to-noise ratio) says how good the link is: the lower the number, the weaker the signal and the louder the noise.</p>
+  <p><b>bandgru</b> turns 32 frequency bands up or down. <b>crn64</b> is larger and adjusts 128 frequency points, including their phase. "Radio setting" cuts no band by more than 20 dB, as the firmware does; its other audio processing is not included.</p>
+  <p>The <b>clean reference</b> is the same speech through the same radio without noise. It is the networks' target, so it still sounds like a radio.</p>
+  <p>The networks ran on Thinker's x86 executor, the reference for what the radio's NPU computes. <b>PESQ</b> and <b>STOI</b> compare each track with the clean reference; higher is better. One short clip scatters a lot.</p>
+  <p>Keys 1 to 5 pick a track and the space bar plays or pauses. <b>Match volume</b> adjusts playback to equal average power; downloads keep the original levels.</p>
+</dialog>
+<dialog id="credits" aria-labelledby="creditsTitle">
+  <button class="close" aria-label="Close">×</button>
+  <h2 id="creditsTitle">Source &amp; licenses</h2>
+  <p><a href="https://github.com/EA5JQP/c62-nn">c62-nn</a> and this page use GPL 3.0 or later. <a href="https://github.com/LISTENAI/linger">Linger</a> and <a href="https://github.com/LISTENAI/thinker">Thinker</a> use Apache 2.0.</p>
+  <p>The layout follows the M17 Project's <a href="https://neural-demo.m17.app/">voice decoder comparison</a> (GPL 3.0 or later).</p>
+  <p>Speech from <a href="https://www.openslr.org/12/">LibriSpeech</a> dev-clean-2 © 2014 Vassil Panayotov, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, resampled to 8 kHz and processed as described.</p>
+  <ol id="utterances"></ol>
+</dialog>
+
+<script src="clips.js"></script>
+<script>
+const CONDS = [
+  ["cnr3","CNR 3 dB","Very weak signal, barely readable, with clicks and heavy noise."], ["cnr6","6 dB","Weak signal."],
+  ["cnr10","10 dB","Weak to moderate signal, clearly hissy."], ["cnr15","15 dB","Moderate signal."], ["cnr20","20 dB","Good signal."],
+  ["cnr30","30 dB","Strong signal, almost clean."], ["fading_cnr15","Fading","15 dB on average, rising and falling as from a moving radio."],
+  ["mic5dB_cnr25","Noisy talker","Good link (25 dB), with synthetic background noise at the sender's microphone, 5 dB below the voice."]];
+const TRACKS = [
+  ["noisy","Before","FM","Received, unprocessed"], ["bandgru","bandgru","Neural","132 KB model"],
+  ["bandgru_radio","bandgru","Radio setting","Cut limited to 20 dB"], ["crn64","crn64","Neural","208 KB model"],
+  ["clean","Clean","Reference","Same radio, no noise"]];
+const ICONS = {
+  play: '<svg viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.8l-12-7.5A1 1 0 0 0 7 4.5Z"/></svg>',
+  pause: '<svg viewBox="0 0 24 24"><path stroke-width="4" d="M8 6v12m8-12v12"/></svg>',
+  save: '<svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>'};
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const cache = {}, waiting = {}, rows = {};
+let speaker = CLIPS[0].speaker, cond = "cnr10", track = "noisy";
+let ctx = new AudioContext(), gain = ctx.createGain(), clip = null, source = null, startedAt = 0, offset = 0, playing = false, request = 0;
+gain.connect(ctx.destination);
+
+function clipLoaded(c) { waiting[c.id](c); }
+function fetchClip(id) {              // script tags, so the page also works from disk
+  return cache[id] ||= new Promise((ok, fail) => {
+    waiting[id] = ok;
+    const s = el("script", { src: "clips/" + id + ".js" });
+    s.onerror = () => { delete cache[id]; fail(new Error("Cannot load " + s.src)); };
+    document.head.append(s);
+  }).then(c => {
+    for (const t of Object.values(c.tracks)) {
+      t.bytes = Uint8Array.from(atob(t.wav), ch => ch.charCodeAt(0));
+      const pcm = new Int16Array(t.bytes.buffer, 44);   // make_demo.py's WAV: 44-byte header, 8 kHz mono
+      t.buf = ctx.createBuffer(1, pcm.length, 8000);    // kept at 8 kHz: the spectrogram reads it
+      const d = t.buf.getChannelData(0);
+      for (let i = 0; i < pcm.length; i++) d[i] = pcm[i] / 32768;
+      t.rms = Math.sqrt(d.reduce((a, v) => a + v * v, 0) / d.length);
+    }
+    return c;
+  });
+}
+
+const duration = () => clip.tracks[track].buf.duration;
+function position() {
+  if (!clip) return 0;
+  const p = playing ? offset + ctx.currentTime - startedAt : offset;
+  return playing && $("loop").checked ? p % duration() : Math.min(p, duration());
+}
+function stop() {
+  if (source) { source.onended = null; source.stop(); source = null; }
+  playing = false;
+}
+function volume() {                    // to the quietest track: only attenuates, never clips
+  if (!clip) return;
+  gain.gain.value = $("match").checked ? Math.min(...Object.values(clip.tracks).map(v => v.rms)) / clip.tracks[track].rms : 1;
+}
+function start() {
+  if (offset >= duration() - .01) offset = 0;
+  source = ctx.createBufferSource();
+  source.buffer = clip.tracks[track].buf;
+  source.loop = $("loop").checked;
+  source.connect(gain);
+  volume();
+  source.onended = () => { playing = false; offset = 0; render(); };
+  source.start(0, offset);
+  startedAt = ctx.currentTime;
+  playing = true;
+}
+function change(newTrack, at, play) {   // every change of what is playing goes through here
+  if (!clip) return;
+  stop();
+  track = newTrack;
+  offset = at;
+  if (play) start();
+  render();
+}
+async function toggle(t) {
+  await ctx.resume();
+  if (t === track && playing) change(t, position(), false);
+  else change(t, position(), true);
+}
+
+async function select() {
+  const mine = ++request, at = position(), was = playing;
+  const sameSpeaker = clip && clip.id.startsWith(speaker + "_");
+  stop(); clip = null; render();
+  $("hint").textContent = "Loading audio…";
+  try {
+    const c = await fetchClip(speaker + "_" + cond);
+    if (mine !== request) return;
+    clip = c;
+    $("hint").textContent = "Switch tracks during playback to compare the same moment.";
+    change(track, sameSpeaker ? at : 0, was);
+  } catch (e) { $("hint").textContent = e.message; }
+}
+
+function fit(cv) {
+  const w = Math.round(cv.clientWidth * devicePixelRatio), h = Math.round(cv.clientHeight * devicePixelRatio);
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  return cv.getContext("2d");
+}
+const clock = s => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
+
+function drawWave(row, buf, done) {     // bars; the part already heard is coloured on the current track
+  const g = fit(row.canvas), W = g.canvas.width, H = g.canvas.height;
+  g.clearRect(0, 0, W, H);
+  if (!buf) return;
+  const d = buf.getChannelData(0), pitch = 3 * devicePixelRatio, n = Math.floor(W / pitch);
+  for (let i = 0; i < n; i++) {
+    let m = 0;
+    for (let j = Math.floor(i * d.length / n); j < (i + 1) * d.length / n; j++) m = Math.max(m, Math.abs(d[j]));
+    const h = Math.max(2 * devicePixelRatio, H * m);
+    g.fillStyle = i / n < done ? "#5951dc" : "#c9ccda";
+    g.fillRect(i * pitch, (H - h) / 2, 2 * devicePixelRatio, h);
+  }
+}
+
+function fft(re, im) {
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) {
+    let bit = n >> 1;
+    for (; j & bit; bit >>= 1) j ^= bit;
+    j ^= bit;
+    if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; }
+  }
+  for (let len = 2; len <= n; len <<= 1) {
+    const a = -2 * Math.PI / len;
+    for (let i = 0; i < n; i += len)
+      for (let k = 0; k < len / 2; k++) {
+        const c = Math.cos(a * k), s = Math.sin(a * k), p = i + k, q = p + len / 2;
+        const vr = re[q] * c - im[q] * s, vi = re[q] * s + im[q] * c;
+        re[q] = re[p] - vr; im[q] = im[p] - vi; re[p] += vr; im[p] += vi;
+      }
+  }
+}
+function spectrogram(buf) {             // same dB scale for every track
+  const d = buf.getChannelData(0), N = 256, hop = 64, frames = Math.max(1, Math.floor((d.length - N) / hop));
+  const c = el("canvas", { width: frames, height: N / 2 });
+  const img = c.getContext("2d").createImageData(frames, N / 2);
+  for (let t = 0; t < frames; t++) {
+    const re = new Float64Array(N), im = new Float64Array(N);
+    for (let i = 0; i < N; i++) re[i] = d[t * hop + i] * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / N));
+    fft(re, im);
+    for (let k = 0; k < N / 2; k++) {
+      const db = 10 * Math.log10(re[k] ** 2 + im[k] ** 2 + 1e-12);
+      const v = Math.max(0, Math.min(1, (db + 45) / 75)), o = 4 * ((N / 2 - 1 - k) * frames + t);
+      img.data.set([255 * Math.min(1, v * 1.6), 255 * Math.max(0, v * 1.5 - .5), 255 * Math.sin(Math.PI * v) * .7, 255], o);
+    }
+  }
+  c.getContext("2d").putImageData(img, 0, 0);
+  return c;
+}
+
+function progress() {                   // what moves during playback
+  const at = position(), t = clip && clip.tracks[track];
+  for (const [k] of TRACKS) {
+    const row = rows[k], current = k === track;
+    drawWave(row, clip && clip.tracks[k].buf, current && t ? at / duration() : 0);
+    row.time.textContent = clip ? clock(current && at ? at : clip.tracks[k].buf.duration) : "–:––";
+    row.seek.value = current && t ? 1000 * at / duration() : 0;
+  }
+  if (t && $("showSpec").checked) {
+    const s = fit($("spec"));
+    s.drawImage(t.spec ||= spectrogram(t.buf), 0, 0, s.canvas.width, s.canvas.height);
+    s.fillStyle = "#fff";
+    s.fillRect(at / duration() * s.canvas.width, 0, 2, s.canvas.height);
+  }
+}
+function render() {
+  for (const [box, val] of [["samples", speaker], ["conds", cond]])
+    for (const b of $(box).children) b.setAttribute("aria-pressed", b.dataset.v === val);
+  $("condText").textContent = CONDS.find(c => c[0] === cond)[2];
+  for (const [k, name] of TRACKS) {
+    const row = rows[k], on = playing && k === track;
+    row.root.classList.toggle("current", k === track);
+    row.root.classList.toggle("playing", on);
+    row.button.innerHTML = on ? ICONS.pause : ICONS.play;
+    row.button.setAttribute("aria-label", (on ? "Pause " : "Play ") + name);
+    row.button.disabled = row.save.disabled = row.seek.disabled = !clip;
+    const t = clip && clip.tracks[k];
+    row.scores.textContent = t && t.pesq ? "PESQ " + t.pesq.toFixed(2) + " · STOI " + t.stoi.toFixed(2) : "";
+  }
+  $("spec").hidden = !$("showSpec").checked;
+  progress();
+}
+
+for (const [k, name, badge, about] of TRACKS) {
+  const row = rows[k] = {
+    button: el("button", { className: "play", onclick: () => toggle(k) }),
+    canvas: el("canvas"),
+    seek: el("input", { type: "range", min: 0, max: 1000, step: 1, ariaLabel: "Seek in " + name }),
+    scores: el("span", { className: "meta" }),
+    time: el("span", { className: "time" }),
+    save: el("button", { className: "save", innerHTML: ICONS.save, ariaLabel: "Download " + name, onclick: () => {
+      const url = URL.createObjectURL(new Blob([clip.tracks[k].bytes], { type: "audio/wav" }));
+      el("a", { href: url, download: clip.id + "_" + k + ".wav" }).click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } })};
+  row.seek.oninput = () => change(k, row.seek.value / 1000 * clip.tracks[k].buf.duration, playing);
+  row.root = el("div", { className: "track" }, row.button,
+    el("div", {},
+      el("div", { className: "title" }, name, el("span", { className: "badge" + (badge === "Neural" || badge === "Radio setting" ? " neural" : ""), textContent: badge })),
+      el("span", { className: "meta", textContent: about }), row.scores),
+    el("div", { className: "wave" }, row.canvas, row.seek), row.time, row.save);
+  $("tracks").append(row.root);
+}
+const HEIGHTS = [10, 16, 24, 14, 20, 11];
+$("samples").append(...CLIPS.map((c, i) => {
+  const b = el("button", { className: "sample", onclick: () => { speaker = c.speaker; select(); } },
+    el("span", { className: "avatar" }, ...HEIGHTS.map((h, j) => { const bar = el("i"); bar.style.height = HEIGHTS[(j + i) % 6] + "px"; return bar; })),
+    el("span", {}, el("b", { textContent: "Sample " + (i + 1) }), el("small", { textContent: "Speaker " + c.speaker + " · " + clock(c.seconds) })));
+  b.dataset.v = c.speaker;
+  return b;
+}));
+$("conds").append(...CONDS.map(([v, name]) => {
+  const b = el("button", { textContent: name, onclick: () => { cond = v; select(); } });
+  b.dataset.v = v;
+  return b;
+}));
+$("utterances").append(...CLIPS.map((c, i) => el("li", { textContent: "Sample " + (i + 1) + ": " + c.utterance })));
+for (const b of document.querySelectorAll("[data-modal]")) b.onclick = () => $(b.dataset.modal).showModal();
+for (const d of document.querySelectorAll("dialog")) d.querySelector(".close").onclick = () => d.close();
+$("loop").onchange = () => change(track, position(), playing);
+$("match").onchange = volume;
+$("showSpec").onchange = render;
+$("spec").onclick = e => change(track, e.offsetX / e.target.clientWidth * duration(), playing);
+addEventListener("resize", progress);
+addEventListener("keydown", e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector("dialog[open]")) return;
+  const i = ["1","2","3","4","5"].indexOf(e.key);
+  if (i >= 0) change(TRACKS[i][0], position(), playing);
+  else if (e.key === " " && e.target === document.body && clip) { e.preventDefault(); toggle(track); }
+});
+(function tick() {
+  if (playing) progress();
+  requestAnimationFrame(tick);
+})();
+render();
+select();
+</script>
+</body>
+</html>

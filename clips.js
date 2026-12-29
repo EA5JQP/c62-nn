@@ -1,0 +1,1 @@
+const CLIPS = [{"speaker": "7976", "utterance": "7976-110523-0002", "seconds": 7.1}, {"speaker": "8297", "utterance": "8297-275156-0002", "seconds": 7.9}, {"speaker": "84", "utterance": "84-121550-0000", "seconds": 8.4}, {"speaker": "8842", "utterance": "8842-304647-0003", "seconds": 7.8}];
