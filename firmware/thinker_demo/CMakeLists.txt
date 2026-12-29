@@ -9,7 +9,7 @@
 # NN_DIR     model.bin and input_N.bin (default out/ of this repository)
 # THINKER_DIR Thinker's executor sources (default thinker/ of this
 #            repository), the same version as the packer that made model.bin
-cmake_minimum_required(VERSION 3.10)
+cmake_minimum_required(VERSION 3.14)
 include(${SDK_PATH}/cmake/sdk.cmake)
 
 project(venus_cp C ASM)
@@ -45,6 +45,13 @@ target_sources(${PROJECT_NAME} PRIVATE main.c ${CMAKE_CURRENT_BINARY_DIR}/nn_dat
 target_include_directories(${PROJECT_NAME} PRIVATE ${T} ${T}/include ${T}/include/thinker
     ${T}/core ${T}/core/comm ${T}/c_api ${T}/core/ops/venus/luna ${T}/core/ops/venus/hifi
     ${SDK_PATH}/third_party/luna/include)
+# NN_DIR/stream (candidates.py --emit): input_N are consecutive frames of one stream,
+# inputs 1.. of the model are states carried from one call to the next
+if(EXISTS ${NN_DIR}/stream)
+    # the result is the output as large as output_0.bin; the others are the states
+    file(SIZE ${NN_DIR}/output_0.bin NN_YBYTES)
+    target_compile_definitions(${PROJECT_NAME} PRIVATE NN_STREAM=1 NN_YBYTES=${NN_YBYTES})
+endif()
 target_compile_definitions(${PROJECT_NAME} PRIVATE NN_COUNT=${NN_COUNT}
     THINKER_USE_VENUS=1 THINKER_PARAM_CHECK=0 THINKER_RUNTIME_CHECK=0 THINKER_USE_MTQ=0)
 if(XTENSA_TOOLCHAIN STREQUAL "gcc")

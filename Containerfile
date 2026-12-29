@@ -43,5 +43,11 @@ RUN git clone https://github.com/LISTENAI/thinker.git /opt/thinker && \
     cmake --build /opt/thinker/build -j "$(nproc)" && \
     tpacker -h > /dev/null
 
+# Scoring speech enhancement (examples/fm_nr/score.py): PESQ (ITU-T P.862 reference
+# code, for evaluation) and STOI; scipy pinned for numpy 1.23
+RUN pip install --no-cache-dir cython==3.0.11 scipy==1.10.1 && \
+    pip install --no-cache-dir --no-build-isolation pesq==0.0.4 && \
+    pip install --no-cache-dir pystoi==0.4.1 && python -c "import pesq, pystoi"
+
 ENV PATH=/opt/thinker/bin:$PATH LD_LIBRARY_PATH=/opt/thinker/bin
 WORKDIR /work

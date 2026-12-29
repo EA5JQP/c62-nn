@@ -8,7 +8,8 @@
 #
 #   ./check_npu.sh
 #
-# Env: JLINK_DIR (default ~/tools/jlink-venus), JLINK_SPEED (default 1000).
+# Env: JLINK_DIR (default ~/tools/jlink-venus), JLINK_SPEED (default 1000),
+# NN_DIR (default out/: the reference outputs the image was built with).
 # exec DisableAutoUpdateFW keeps the J-Link DLL away from the probe firmware.
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -17,7 +18,7 @@ CMD=$(mktemp); OUT=$(mktemp); trap 'rm -f "$CMD" "$OUT"' EXIT
 printf 'exec DisableAutoUpdateFW\nconnect\nmem32 0x280BF200, 100\nqc\n' > "$CMD"
 (cd "$JLINK_DIR" && ./JLinkExe -device Cortex-M33 -if SWD -speed "${JLINK_SPEED:-1000}" \
     -autoconnect 1 -nogui 1 -CommandFile "$CMD" </dev/null 2>&1) | grep '^280BF' > "$OUT" || true
-python3 - "$OUT" "$HERE/out" <<'PY'
+python3 - "$OUT" "${NN_DIR:-$HERE/out}" <<'PY'
 import os, struct, sys
 w = []
 for line in open(sys.argv[1]):
@@ -30,6 +31,9 @@ if w[0] != 0x7E570000:
 count, size = w[2], w[3]
 print("%d inputs, output %d bytes; NPU memory %d B, PSRAM %d B; tForward %d..%d cycles"
       % (count, size, w[4], w[5], w[6], w[7]))
+if w[9] == 1:
+    print("stream mode: %d inputs, %d outputs (states carried); whole call: first %d, then %d..%d "
+          "cycles; tForward mean %d" % (w[14], w[15], w[10], w[11], w[12], w[13] // max(count - 1, 1)))
 data = b"".join(struct.pack("<I", x) for x in w[16:])
 labels = {}
 lab = os.path.join(sys.argv[2], "labels.txt")
@@ -37,10 +41,23 @@ if os.path.exists(lab):
     for line in open(lab):
         f = line.split()
         labels[int(f[0])] = " ".join(f[1:4])
+def fnv1a(b):
+    h = 2166136261
+    for x in b:
+        h = ((h ^ x) * 16777619) & 0xFFFFFFFF
+    return h
+hashed = w[8] == 1
+if hashed:
+    print("outputs too large for the result area: comparing FNV-1a hashes")
 bad = 0
 for n in range(count):
-    got = data[n * size:(n + 1) * size]
     ref = open(os.path.join(sys.argv[2], "output_%d.bin" % n), "rb").read()
+    if hashed:
+        same = w[16 + n] == fnv1a(ref)
+        print("%d %-28s %s  hash %08x (x86 %08x)" % (n, labels.get(n, ""), "same" if same else "DIFFERS", w[16 + n], fnv1a(ref)))
+        bad += not same
+        continue
+    got = data[n * size:(n + 1) * size]
     same = got == ref
     bad += not same
     print("%d %-28s %s  %s" % (n, labels.get(n, ""), "same" if same else "DIFFERS",
